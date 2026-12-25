@@ -1,4 +1,6 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style></head><body>
 <title>Kilzz Shop</title>
 <meta name="claude:search" content="Toko gear game bergaya lapak RPG pixel. Lihat harga, stok, dan promo take all limited. Pemilik bisa atur harga, stok, dan tambah barang.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -45,16 +47,14 @@ input,select{background:#fff8e6;color:var(--ink)}
 <div class="sign"><h1>KILZZ SHOP</h1><div>~ menjual gear ~</div></div>
 <div id="msg" role="status">Lagi ambil stok...</div>
 <div id="list"></div>
-<div class="top"><button id="shot">Jadikan gambar</button> <button id="toggle" hidden>Mode admin</button><div id="shotBox" hidden><p>Kalau tombol simpan nggak jalan, tekan lama gambarnya buat simpan.</p><img id="shotImg" alt="Daftar toko dalam bentuk gambar"><p><button id="dl" hidden>Simpan gambar</button></p></div></div>
-<div id="panels" hidden>
-<form class="panel" id="take"><label>Harga take all limited (0 = matikan promo)<input id="takeVal" inputmode="decimal" placeholder="5K"></label><button>Simpan harga take all</button></form>
+<div class="top"><button id="shot">Jadikan gambar</button><div id="shotBox" hidden><p>Kalau tombol simpan nggak jalan, tekan lama gambarnya buat simpan.</p><img id="shotImg" alt="Daftar toko dalam bentuk gambar"><p><button id="dl" hidden>Simpan gambar</button></p></div></div>
+<form class="panel" id="take"><label>Harga take all limited (0 = matikan promo)<input id="takeVal" inputmode="decimal"></label><button>Simpan harga take all</button></form>
 <form class="panel" id="add"><strong>Tambah barang baru</strong>
 <label>Nama<input id="aName" required maxlength="60"></label>
 <label>Kategori<select id="aCat"><option value="secret">Secret</option><option value="limited">Limited</option><option value="gamepass">Gamepass</option></select></label>
 <div class="row"><label>Harga<input id="aPrice" required inputmode="decimal" placeholder="2,5K"></label><label>Stok<input id="aStock" type="number" min="0" value="1" required></label></div>
-<label>Gambar dari galeri<input id="aFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
-<button id="aBtn">Tambah barang</button></form>
-</div>
+<label>Gambar dari galeri<input id="aFile" type="file" accept="image/*"></label>
+<button>Tambah barang</button></form>
 <p class="top">~ chat / DM buat order ~</p>
 </main>
 <script>
@@ -64,27 +64,23 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const CATS=[['secret','SECRET','#e86bd0'],['limited','LIMITED','#1f9e93'],['gamepass','GAMEPASS','#e0405f']];
 const fmt=n=>n>=1000?String(Math.round(n/10)/100).replace('.',',')+'K':String(n);
 function parse(s){s=String(s).trim().toLowerCase().replace(/\s/g,'');let m=s.match(/^(\d+(?:[.,]\d+)?)k$/);if(m)return Math.round(parseFloat(m[1].replace(',','.'))*1000);return /^\d{1,3}(\.\d{3})*$|^\d+$/.test(s)?parseInt(s.replace(/\./g,''),10):NaN}
-let db,assets,items=[],cfg={takeAll:0},admin=false,loaded=false,later=false;
+let items=[],cfg={takeAll:0},loaded=false;
 const say=t=>$('#msg').textContent=t;
-async function save(fn,btn){if(btn)btn.disabled=true;try{await fn();say('Tersimpan')}catch(e){say('Gagal simpan. Cek koneksi lalu coba lagi.')}if(btn)btn.disabled=false}
 function card(it,color){
  const out=!(it.stock>0),c=el('div','card'+(out?' so':''));c.style.setProperty('--c',out?'#555':color);
  const img=el('img','ic'+(out?' out':''));img.alt='';
- if(ICONS[it.icon])img.src=ICONS[it.icon];else if(/^[\w-]+$/.test(it.img||''))img.src='/_blob/'+it.img;else img.style.visibility='hidden';
+ const src=pic(it);if(src)img.src=src;else img.style.visibility='hidden';
  const mid=el('div');mid.append(el('div','nm',it.name),el('div','pr',out?'SOLD OUT':fmt(it.price)));
  const st=el('div','st','STOK');st.append(el('b',null,'x'+(it.stock||0)));
  c.append(img,mid,st);
- if(admin){const a=el('div','adm'),ref=()=>db.doc('items/'+it.id);
-  const minus=el('button',null,'− Stok'),plus=el('button',null,'+ Stok'),price=el('input'),ok=el('button',null,'Simpan harga'),del=el('button',null,'Hapus');
-  minus.disabled=out;minus.onclick=()=>save(()=>ref().update({stock:Math.max(0,it.stock-1)}),minus);
-  plus.onclick=()=>save(()=>ref().update({stock:(it.stock||0)+1}),plus);
-  price.value=fmt(it.price);price.setAttribute('aria-label','Harga '+it.name);price.id='p-'+it.id;
-  ok.onclick=()=>{const v=parse(price.value);if(isNaN(v))return say('Harga ditulis seperti 250 atau 2,5K');price.blur();save(()=>ref().update({price:v}),ok)};
-  del.onclick=()=>{if(del.dataset.sure)save(()=>ref().delete(),del);else{del.dataset.sure=1;del.textContent='Yakin hapus?'}};
-  a.append(minus,plus,price,ok,del);c.append(a)}
+ const a=el('div','adm'),minus=el('button',null,'− Stok'),plus=el('button',null,'+ Stok'),price=el('input'),ok=el('button',null,'Simpan harga'),del=el('button',null,'Hapus');
+ minus.disabled=out;minus.onclick=()=>{it.stock--;save()};plus.onclick=()=>{it.stock++;save()};
+ price.value=fmt(it.price);price.setAttribute('aria-label','Harga '+it.name);
+ ok.onclick=()=>{const v=parse(price.value);if(isNaN(v))return say('Harga ditulis seperti 250 atau 2,5K');it.price=v;save()};
+ del.onclick=()=>{if(del.dataset.sure){items.splice(items.indexOf(it),1);save()}else{del.dataset.sure=1;del.textContent='Yakin hapus?'}};
+ a.append(minus,plus,price,ok,del);c.append(a);
  return c}
 function render(){
- if(document.activeElement&&$('#list').contains(document.activeElement)&&document.activeElement.tagName==='INPUT'){later=true;return}
  const L=$('#list');L.textContent='';
  for(const[k,label,color]of CATS){
   const g=items.filter(i=>i.cat===k).sort((a,b)=>(a.order||0)-(b.order||0));if(!g.length)continue;
@@ -92,14 +88,7 @@ function render(){
   if(k==='limited'){const n=g.reduce((s,i)=>s+(i.stock||0),0);if(cfg.takeAll>0&&n>0){const p=el('div','promo');p.append(el('b',null,'TAKE ALL LIMITED: '+fmt(cfg.takeAll)),el('span',null,'borong semua '+n+' stok limited!'));L.append(p)}}
  }
  if(loaded&&!items.length)L.append(el('p','top','Belum ada barang.'))}
-$('#list').addEventListener('focusout',()=>setTimeout(()=>{if(later){later=false;render()}},200));
-$('#toggle').onclick=()=>{admin=!admin;$('#panels').hidden=!admin;$('#toggle').textContent=admin?'Tutup admin':'Mode admin';$('#takeVal').value=fmt(cfg.takeAll||0);render()};
-$('#take').onsubmit=e=>{e.preventDefault();const v=parse($('#takeVal').value);if(isNaN(v))return say('Harga ditulis seperti 5000 atau 5K');save(()=>db.doc('config/main').set({takeAll:v}))};
-$('#add').onsubmit=e=>{e.preventDefault();const price=parse($('#aPrice').value),stock=parseInt($('#aStock').value,10),name=$('#aName').value.trim();
- if(!name||isNaN(price)||!(stock>=0))return say('Isi nama, harga (250 atau 2,5K), dan stok.');
- save(async()=>{const f=$('#aFile').files[0];let img='';if(f){if(!assets)throw 0;img=(await assets.upload(f)).id}
-  await db.collection('items').doc('i'+Date.now()).set({name,cat:$('#aCat').value,price,stock,img,order:Date.now()});$('#add').reset()},$('#aBtn'))};
-const load=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+const load=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
 const PX=s=>'700 '+s+"px 'Pixelify Sans', monospace",NUM=s=>'700 '+s+"px 'Silkscreen', monospace";
 async function picture(){
  await Promise.all([document.fonts.load(PX(40)),document.fonts.load(NUM(40))]).catch(()=>{});
@@ -118,7 +107,7 @@ async function picture(){
   txt(label,540,y+42,PX(40),color,'center');box(60,y+40,310,4,color);box(710,y+40,310,4,color);y+=80;
   for(const it of list){const out=!(it.stock>0),c=out?'#555':color;
    box(50,y,980,168,c);box(58,y+8,964,152,out?'#b9ae95':'#f1dcae');
-   const img=await load(ICONS[it.icon]||(/^[\w-]+$/.test(it.img||'')?'/_blob/'+it.img:''));
+   const img=await load(pic(it));
    if(img){const k=Math.min(140/img.width,144/img.height),w=img.width*k,h=img.height*k;x.save();if(out)x.globalAlpha=.4;x.drawImage(img,70+(140-w)/2,y+12+(144-h)/2,w,h);x.restore()}
    txt(it.name,240,y+50,PX(40),'#3b200f','left',570);
    box(240,y+86,580,60,out?'#be1e2d':'#3b200f');
@@ -130,24 +119,29 @@ async function picture(){
  }
  txt('~ chat / DM buat order ~',540,H-45,PX(30),'#f4e3bd','center');
  return cv}
-let downloads,shotBlob;
+let shotBlob;
 $('#shot').onclick=async()=>{
  if(!items.length)return say('Stok belum kemuat, tunggu sebentar.');
  $('#shot').disabled=true;
  try{const cv=await picture();$('#shotImg').src=cv.toDataURL('image/png');$('#shotBox').hidden=false;
-  shotBlob=await new Promise(r=>cv.toBlob(r,'image/png'));$('#dl').hidden=!downloads;say('Gambar udah jadi, lihat di bawah.')}
+  shotBlob=await new Promise(r=>cv.toBlob(r,'image/png'));$('#dl').hidden=false;say('Gambar udah jadi, lihat di bawah.')}
  catch(e){say('Gagal bikin gambar. Coba lagi.')}
  $('#shot').disabled=false};
-$('#dl').onclick=async()=>{try{await downloads.save({filename:'kilzz_shop.png',data:shotBlob})}catch(e){say('Belum tersimpan. Tekan lama gambarnya buat simpan.')}};
-(async()=>{
- const t=setTimeout(()=>{if(!loaded)say('Stok belum bisa dimuat. Coba buka lagi sambil login.')},10000);
- db=window.claude?await claude.use('db'):null;
- if(!db){clearTimeout(t);return say('Login ke Claude dulu buat lihat stok terbaru.')}
- db.collection('items').onSnapshot(s=>{items=s.docs.map(d=>({...d.data(),id:d.id}));loaded=true;clearTimeout(t);if($('#msg').textContent.startsWith('Lagi')||$('#msg').textContent.startsWith('Stok belum'))say('');render()},()=>say('Stok gagal dimuat.'));
- db.doc('config/main').onSnapshot(s=>{cfg=s.exists?s.data():{takeAll:0};render()},()=>{});
- downloads=await claude.use('downloads');$('#dl').hidden=!downloads||!shotBlob;const user=await claude.use('user');assets=await claude.use('assets');
- if(user&&await user.canEdit())$('#toggle').hidden=false;
-})();
+$('#dl').onclick=async()=>{const a=el('a');a.href=URL.createObjectURL(shotBlob);a.download='kilzz_shop.png';a.click()};
+const pic=it=>ICONS[it.img]||(/^(https:\/\/|data:image\/)/.test(it.img)?it.img:'');
+const START=[['Fused Devil Scythe','secret',2500,0,'scythe'],['Staff of Seven Jewels','secret',2000,1,'staff'],['Twin Devil Mantle','limited',250,8,'mantle'],['Twin Devil Claw','limited',250,6,'claw'],['Frostfire Bow','limited',250,5,'bow'],['Twin Soul Pendant','limited',250,8,'pendant'],['Skip Summon Gamepass','gamepass',5000,1,'orb']];
+const KEY='kilzz-shop';
+function save(){let ok=true;try{localStorage.setItem(KEY,JSON.stringify({items,takeAll:cfg.takeAll}))}catch(e){ok=false}$('#takeVal').value=fmt(cfg.takeAll);$('#shotBox').hidden=true;render();say(ok?'Tersimpan':'Nggak bisa nyimpan di browser ini.')}
+$('#take').onsubmit=e=>{e.preventDefault();const v=parse($('#takeVal').value);if(isNaN(v))return say('Harga ditulis seperti 5000 atau 5K');cfg.takeAll=v;save()};
+const shrink=f=>new Promise((res,rej)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,166/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/png'))};i.onerror=rej;i.src=u});
+$('#add').onsubmit=async e=>{e.preventDefault();const price=parse($('#aPrice').value),stock=parseInt($('#aStock').value,10),name=$('#aName').value.trim();
+ if(!name||isNaN(price)||!(stock>=0))return say('Isi nama, harga (250 atau 2,5K), dan stok.');
+ let img='';try{const f=$('#aFile').files[0];if(f)img=await shrink(f)}catch(x){return say('Gambarnya nggak bisa dibuka.')}
+ items.push({name,cat:$('#aCat').value,price,stock,img,order:Date.now()});$('#add').reset();save()};
+let data=null;try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(data&&Array.isArray(data.items)){items=data.items;cfg={takeAll:data.takeAll||0}}
+else{items=START.map(([name,cat,price,stock,img],order)=>({name,cat,price,stock,img,order}));cfg={takeAll:5000}}
+loaded=true;$('#takeVal').value=fmt(cfg.takeAll);render();say('');
 </script>
 
 </body></html>
